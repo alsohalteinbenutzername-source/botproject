@@ -6,9 +6,11 @@ import os
 import random
 import re
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Set, Tuple
+import time
+from typing import Dict, List, Literal, Optional, Set, Tuple, TypedDict
 
 import aiohttp
+import aiosqlite
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -21,6 +23,75 @@ logger = logging.getLogger(__name__)
 
 intents = discord.Intents.default()
 intents.message_content = True
+
+COLONY_DB_PATH = Path(__file__).resolve().with_name("tycoon.db")
+
+
+class ColonyPlayer(TypedDict):
+    user_id: int
+    gold: int
+    wood: int
+    gold_mine: int
+    lumber_mill: int
+    last_collected: float
+
+
+def get_rates(gold_mine_lvl: int, lumber_mill_lvl: int) -> Tuple[int, int]:
+    return gold_mine_lvl * 100, lumber_mill_lvl * 80
+
+
+def get_upgrade_costs(level: int) -> Tuple[int, int]:
+    multiplier = 1.5 ** (level - 1)
+    return int(150 * multiplier), int(100 * multiplier)
+
+
+def calculate_pending(player: ColonyPlayer) -> Tuple[int, int, float]:
+    elapsed_hours = min(max((time.time() - player["last_collected"]) / 3600, 0), 24)
+    gold_rate, wood_rate = get_rates(player["gold_mine"], player["lumber_mill"])
+    return int(gold_rate * elapsed_hours), int(wood_rate * elapsed_hours), elapsed_hours
+
+
+def colony_player_from_row(row: aiosqlite.Row) -> ColonyPlayer:
+    return {
+        "user_id": row["user_id"],
+        "gold": row["gold"],
+        "wood": row["wood"],
+        "gold_mine": row["gold_mine"],
+        "lumber_mill": row["lumber_mill"],
+        "last_collected": row["last_collected"],
+    }
+
+
+async def init_colony_db():
+    async with aiosqlite.connect(COLONY_DB_PATH) as db:
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS players (
+                user_id INTEGER PRIMARY KEY,
+                gold INTEGER NOT NULL DEFAULT 200,
+                wood INTEGER NOT NULL DEFAULT 150,
+                gold_mine INTEGER NOT NULL DEFAULT 1,
+                lumber_mill INTEGER NOT NULL DEFAULT 1,
+                last_collected REAL NOT NULL
+            )
+            """
+        )
+        await db.commit()
+
+
+async def get_or_create_player(user_id: int) -> ColonyPlayer:
+    async with aiosqlite.connect(COLONY_DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute(
+            "INSERT OR IGNORE INTO players (user_id, last_collected) VALUES (?, ?)",
+            (user_id, time.time()),
+        )
+        await db.commit()
+        cursor = await db.execute("SELECT * FROM players WHERE user_id = ?", (user_id,))
+        row = await cursor.fetchone()
+        if row is None:
+            raise RuntimeError(f"Could not load colony for user {user_id}.")
+        return colony_player_from_row(row)
 
 
 class BugReportModal(discord.ui.Modal, title="Submit a Bug Report"):
@@ -111,6 +182,7 @@ class Bot(commands.Bot):
         self.http_session: Optional[aiohttp.ClientSession] = None
 
     async def setup_hook(self):
+        await init_colony_db()
         self.http_session = aiohttp.ClientSession()
         await self.tree.sync()
         print("Slash commands work.")
@@ -125,6 +197,172 @@ class Bot(commands.Bot):
         await self.change_presence(
             activity=discord.Game(name="Testing /ping")
         )
+
+
+class BaseView(discord.ui.View):
+    def __init__(self, owner_id: int):
+        super().__init__(timeout=120)
+        self.owner_id = owner_id
+
+    async def build_embed(self) -> discord.Embed:
+        player = await get_or_create_player(self.owner_id)
+        pending_gold, pending_wood, elapsed = calculate_pending(player)
+        gold_rate, wood_rate = get_rates(player["gold_mine"], player["lumber_mill"])
+        mine_gold_cost, mine_wood_cost = get_upgrade_costs(player["gold_mine"])
+        mill_gold_cost, mill_wood_cost = get_upgrade_costs(player["lumber_mill"])
+
+        embed = discord.Embed(title="🏰 Your Colony Overview", color=discord.Color.gold())
+        embed.add_field(
+            name="💰 Storage",
+            value=f"**Gold:** `{player['gold']:,}`\n**Wood:** `{player['wood']:,}`",
+            inline=True,
+        )
+        embed.add_field(
+            name="⏳ Uncollected Offline",
+            value=(
+                f"**+{pending_gold:,}** Gold | **+{pending_wood:,}** Wood\n"
+                f"*(Elapsed: {elapsed:.1f}h / 24h cap)*"
+            ),
+            inline=True,
+        )
+        embed.add_field(
+            name=f"⛏️ Gold Mine (Lvl {player['gold_mine']})",
+            value=(
+                f"Produces: `{gold_rate:,} Gold/hr`\n"
+                f"Upgrade Cost: `{mine_gold_cost:,} Gold, {mine_wood_cost:,} Wood`"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name=f"🪓 Lumber Mill (Lvl {player['lumber_mill']})",
+            value=(
+                f"Produces: `{wood_rate:,} Wood/hr`\n"
+                f"Upgrade Cost: `{mill_gold_cost:,} Gold, {mill_wood_cost:,} Wood`"
+            ),
+            inline=False,
+        )
+        return embed
+
+    async def check_owner(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                "Run `/base` to manage your own colony!", ephemeral=True
+            )
+            return False
+        return True
+
+    @discord.ui.button(
+        label="Collect Resources",
+        style=discord.ButtonStyle.success,
+        emoji="📦",
+    )
+    async def collect(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not await self.check_owner(interaction):
+            return
+
+        async with aiosqlite.connect(COLONY_DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            await db.execute("BEGIN IMMEDIATE")
+            cursor = await db.execute(
+                "SELECT * FROM players WHERE user_id = ?", (self.owner_id,)
+            )
+            row = await cursor.fetchone()
+            if row is None:
+                await db.rollback()
+                raise RuntimeError(f"Could not load colony for user {self.owner_id}.")
+
+            player = colony_player_from_row(row)
+            pending_gold, pending_wood, _ = calculate_pending(player)
+            if pending_gold == 0 and pending_wood == 0:
+                await db.rollback()
+                await interaction.response.send_message(
+                    "Nothing to collect yet! Wait a little longer.", ephemeral=True
+                )
+                return
+
+            await db.execute(
+                """
+                UPDATE players
+                SET gold = gold + ?, wood = wood + ?, last_collected = ?
+                WHERE user_id = ?
+                """,
+                (pending_gold, pending_wood, time.time(), self.owner_id),
+            )
+            await db.commit()
+
+        await interaction.response.edit_message(
+            content=f"✅ Collected **+{pending_gold:,} Gold** and **+{pending_wood:,} Wood**!",
+            embed=await self.build_embed(),
+            view=self,
+        )
+
+    async def _upgrade(
+        self,
+        interaction: discord.Interaction,
+        building_column: Literal["gold_mine", "lumber_mill"],
+        building_name: str,
+    ):
+        if not await self.check_owner(interaction):
+            return
+
+        async with aiosqlite.connect(COLONY_DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            await db.execute("BEGIN IMMEDIATE")
+            cursor = await db.execute(
+                "SELECT * FROM players WHERE user_id = ?", (self.owner_id,)
+            )
+            row = await cursor.fetchone()
+            if row is None:
+                await db.rollback()
+                raise RuntimeError(f"Could not load colony for user {self.owner_id}.")
+
+            player = colony_player_from_row(row)
+            gold_cost, wood_cost = get_upgrade_costs(player[building_column])
+            if player["gold"] < gold_cost or player["wood"] < wood_cost:
+                await db.rollback()
+                await interaction.response.send_message(
+                    f"❌ Not enough resources! Need `{gold_cost:,} Gold` and "
+                    f"`{wood_cost:,} Wood`.",
+                    ephemeral=True,
+                )
+                return
+
+            await db.execute(
+                f"""
+                UPDATE players
+                SET gold = gold - ?, wood = wood - ?, {building_column} = {building_column} + 1
+                WHERE user_id = ?
+                """,
+                (gold_cost, wood_cost, self.owner_id),
+            )
+            await db.commit()
+
+        await interaction.response.edit_message(
+            content=f"🎉 Upgraded **{building_name}** to Level "
+            f"{player[building_column] + 1}!",
+            embed=await self.build_embed(),
+            view=self,
+        )
+
+    @discord.ui.button(
+        label="Upgrade Gold Mine",
+        style=discord.ButtonStyle.primary,
+        emoji="⛏️",
+    )
+    async def upgrade_mine(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        await self._upgrade(interaction, "gold_mine", "Gold Mine")
+
+    @discord.ui.button(
+        label="Upgrade Lumber Mill",
+        style=discord.ButtonStyle.primary,
+        emoji="🪓",
+    )
+    async def upgrade_mill(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        await self._upgrade(interaction, "lumber_mill", "Lumber Mill")
 
 
 class TriviaView(discord.ui.View):
@@ -1892,6 +2130,48 @@ async def rps(interaction: discord.Interaction):
 async def ping(interaction: discord.Interaction):
     latency = round(bot.latency * 1000)
     await interaction.response.send_message(f"Pong! Latency: `{latency}ms`")
+
+
+@bot.tree.command(name="base", description="View and manage your colony")
+async def base(interaction: discord.Interaction):
+    view = BaseView(owner_id=interaction.user.id)
+    await interaction.response.send_message(embed=await view.build_embed(), view=view)
+
+
+@bot.tree.command(name="leaderboard", description="View the richest colonies")
+async def leaderboard(interaction: discord.Interaction):
+    async with aiosqlite.connect(COLONY_DB_PATH) as db:
+        cursor = await db.execute(
+            """
+            SELECT user_id, gold, gold_mine, lumber_mill
+            FROM players
+            ORDER BY gold DESC, user_id ASC
+            LIMIT 10
+            """
+        )
+        rows = await cursor.fetchall()
+
+    if not rows:
+        await interaction.response.send_message(
+            "No colonies built yet! Run `/base` to start."
+        )
+        return
+
+    lines = [
+        f"**{rank}.** <@{user_id}> — `{gold:,} Gold` "
+        f"*(Mine Lvl {gold_mine} | Mill Lvl {lumber_mill})*"
+        for rank, (user_id, gold, gold_mine, lumber_mill) in enumerate(rows, start=1)
+    ]
+    embed = discord.Embed(
+        title="🏆 Colony Leaderboard",
+        description="\n".join(lines),
+        color=discord.Color.purple(),
+    )
+    await interaction.response.send_message(
+        embed=embed, allowed_mentions=discord.AllowedMentions.none()
+    )
+
+
 @bot.tree.command(name="submit_report", description="Submit a report")
 async def submit_report(interaction: discord.Interaction):
     
@@ -1914,8 +2194,13 @@ async def minigame(interaction: discord.Interaction):
     await interaction.response.send_message("Mini-game is under development!", ephemeral=True)
 
 
+@bot.tree.command(name="schedule_print", description="Schedule a print job")
+async def schedule_print(interaction: discord.Interaction):
+    await interaction.response.send_message("This is a placeholder for the schedule_print command.", ephemeral=True)
 
-
+@bot.tree.command(name="get_printer_status", description="Get the status of the printer")
+async def get_printer_status(interaction: discord.Interaction):
+    await interaction.response.send_message("This is a placeholder for the get_printer_status command.", ephemeral=True)
 
 
 

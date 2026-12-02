@@ -13,6 +13,7 @@ A Discord bot built with Python and `discord.py`. It provides several button-bas
 - **Rock, Paper, Scissors** - Play against the bot.
 - **Bug reports** - Submit a report and optional screenshot or video to a configured API.
 - **Ping** - Check the bot's Discord latency.
+- **Colony tycoon** - Collect offline gold and wood, upgrade production buildings, and compare colonies on the leaderboard.
 
 ## Requirements
 
@@ -33,7 +34,7 @@ py -m venv .venv
 3. Install the dependencies:
 
 ```powershell
-python -m pip install discord.py python-dotenv aiohttp
+python -m pip install discord.py python-dotenv aiohttp aiosqlite
 ```
 
 4. Create a `.env` file in the project directory:
@@ -76,6 +77,8 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/wordle` | Optional `rounds` (1–10) | Play five-letter word rounds |
 | `/rps` | None | Play Rock, Paper, Scissors |
 | `/ping` | None | Show bot latency in milliseconds |
+| `/base` | None | View your colony, collect resources, and upgrade buildings |
+| `/leaderboard` | None | View the ten colonies with the most gold |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |
 | `/minigame` | None | Placeholder command |
@@ -93,3 +96,9 @@ The payload includes:
 - `steps_to_reproduce`
 - `guild_id`
 - `screenshot_url`
+
+## Colony tycoon
+
+Use `/base` to start a colony. Gold mines produce 100 gold per hour per level, and lumber mills produce 80 wood per hour per level. Use the buttons to collect production or upgrade a building; upgrade costs increase with each level. Offline production is capped at 24 hours.
+
+Player balances and building levels are stored in `tycoon.db` next to `discordbot.py`. Back up this file to preserve colony progress.
