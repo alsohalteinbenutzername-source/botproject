@@ -1,6 +1,6 @@
 # Discord Bot
 
-A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, and bug report submission.
+A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, and support tickets.
 
 ## Features
 
@@ -8,6 +8,7 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 - **Battleship** - Play against the bot.
 - **Minesweeper** - Choose who places the mines and select Easy, Medium, or Hard difficulty.
 - **Bug reports** - Submit a report and optional screenshot or video to a configured API.
+- **Support tickets** - Create private support channels with category selection, staff claiming, and transcript delivery.
 - **Ping** - Check the bot's Discord latency.
 
 ## Requirements
@@ -48,9 +49,17 @@ Keep `.env` private and never commit bot tokens or API secrets to Git.
 
 1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications).
 2. Add a bot and copy its token into `DISCORD_TOKEN`.
-3. Under **OAuth2 > URL Generator**, select the `bot` and `applications.commands` scopes.
-4. Add the needed bot permissions and invite the bot to a server.
-5. Enable the **Message Content Intent** for the bot application if required by your configuration.
+3. Under **Installation > Installation Contexts**, enable both **Guild Install** and **User Install**.
+4. Configure the default install scopes:
+   - **Guild Install**: `bot` and `applications.commands`
+   - **User Install**: `applications.commands`
+5. To add the bot to a server, generate an OAuth2 URL with the `bot` and `applications.commands` scopes, select the needed bot permissions, and complete the server install.
+6. To let a user add the app to their Discord client from your website, use an OAuth2 authorization URL with `integration_type=1` and the `identify` and `applications.commands` scopes. Do not include `bot` in this website flow; the OAuth callback and account linking belong on the website backend.
+7. Enable the **Message Content Intent** for the bot application; the ticket setup command uses the `!` prefix.
+
+The bot supports commands in guilds, bot DMs, and private channels. It syncs commands globally at startup so they are available for both installation types. Keep the website's Discord OAuth client secret on the website backend; it is not needed by this bot.
+
+The ticket system requires a **Guild Install**. Before using it, replace the placeholder `STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, and `TRANSCRIPT_CHANNEL_ID` values in `cogs/tickets.py`. Then run `!setup_tickets` in the server as an administrator to post the ticket panel.
 
 ## Run the bot
 
@@ -71,6 +80,10 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |
 | `/minigame` | None | Placeholder command |
+
+## Ticket setup
+
+`!setup_tickets` posts the support panel and is restricted to server administrators. Staff need access to the configured ticket category and transcript channel.
 
 ## Bug report API
 

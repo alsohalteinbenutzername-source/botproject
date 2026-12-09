@@ -105,10 +105,20 @@ class BugReportModal(discord.ui.Modal, title="Submit a Bug Report"):
 
 class Bot(commands.Bot):
     def __init__(self):
-        super().__init__(command_prefix="!", intents=intents)
+        # install types control where users add the app; contexts control where commands run.
+        super().__init__(
+            command_prefix="!",
+            intents=intents,
+            allowed_installs=app_commands.AppInstallationType(guild=True, user=True),
+            allowed_contexts=app_commands.AppCommandContext(
+                guild=True, dm_channel=True, private_channel=True
+            ),
+        )
         self.http_session: Optional[aiohttp.ClientSession] = None
 
     async def setup_hook(self):
+        # load extensions before syncing so any registered commands are included.
+        await self.load_extension("cogs.tickets")
         self.http_session = aiohttp.ClientSession()
         await self.tree.sync()
         print("Slash commands work.")
