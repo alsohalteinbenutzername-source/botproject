@@ -79,6 +79,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/connect4` | `color`, optional `difficulty` | Play Connect Four against the bot |
 | `/battleship` | None | Start Battleship |
 | `/minesweeper` | `mode`, `difficulty` | Start a Minesweeper challenge |
+| `/ticket` | None | Open the private ticket category picker |
 | `/ping` | None | Show bot latency in milliseconds |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |
@@ -86,7 +87,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 
 ## Ticket setup
 
-`!setup_tickets` posts the support panel and is restricted to server administrators. Staff need access to the configured ticket category and transcript channel.
+`/ticket` opens an ephemeral category picker for users in the server where the bot is installed. Alternatively, `!setup_tickets` posts a persistent panel and is restricted to server administrators. Staff need access to the configured ticket category and transcript channel.
 
 ## Bug report API
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple
 
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 
@@ -175,6 +176,42 @@ class TicketCog(commands.Cog):
             color=discord.Color.green(),
         )
         await ctx.send(embed=embed, view=TicketPanelView(self))
+
+    @app_commands.command(
+        name="ticket", description="Open a private support ticket"
+    )
+    @app_commands.allowed_installs(guilds=True, users=False)
+    @app_commands.allowed_contexts(
+        guilds=True, dms=False, private_channels=False
+    )
+    async def ticket(self, interaction: discord.Interaction) -> None:
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message(
+                "Tickets can only be opened in a server.", ephemeral=True
+            )
+            return
+
+        if self._resources_for_guild(guild) is None:
+            await interaction.response.send_message(
+                "The ticket system is not configured correctly. Please contact a server administrator.",
+                ephemeral=True,
+            )
+            return
+
+        bot_member = guild.me
+        if bot_member is None or not bot_member.guild_permissions.manage_channels:
+            await interaction.response.send_message(
+                "The bot needs the **Manage Channels** permission to create a ticket.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            "Choose a category to start your ticket.",
+            view=TicketPanelView(self),
+            ephemeral=True,
+        )
 
     async def _open_ticket(
         self,
