@@ -119,6 +119,7 @@ class Bot(commands.Bot):
     async def setup_hook(self):
         await self.load_extension("cogs.tickets")
         await self.load_extension("cogs.slicer")
+        await self.load_extension("cogs.mesh_preview")
         await self.load_extension("cogs.repair")
         await self.load_extension("cogs.shoppingapi")
         self.http_session = aiohttp.ClientSession()

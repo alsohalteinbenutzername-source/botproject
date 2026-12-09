@@ -10,6 +10,7 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 - **Bug reports** - Submit a report and optional screenshot or video to a configured API.
 - **Support tickets** - Create private support channels with category selection, staff claiming, and transcript delivery.
 - **3D model slicing** - Slice STL, 3MF, or OBJ uploads with PrusaSlicer and return G-code.
+- **3D model previews** - Preview STL, 3MF, or OBJ uploads from four angles.
 - **STL repair** - Repair STL uploads with ADMesh and return the repaired mesh.
 - **Shopping sales** - Search Google Shopping through Kwery for discounted 3D printers, filament, parts, and accessories.
 - **Ping** - Check the bot's Discord latency.
@@ -18,6 +19,7 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 
 - Python 3.10 or newer
 - A Discord application and bot account
+- NumPy, Matplotlib, NetworkX, trimesh, and fast-simplification are installed from `requirements.txt` for `/preview`
 - ADMesh available on the bot host for `/repair`
 - Internet access for bug report submissions
 
@@ -126,6 +128,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/minesweeper` | `mode`, `difficulty` | Start a Minesweeper challenge |
 | `/ticket` | None | Open the private ticket category picker |
 | `/slice` | `model`, `printer`, `filament`, optional slicing settings | Slice a model and return G-code |
+| `/preview` | `model` | Preview an STL, 3MF, or OBJ mesh from four angles |
 | `/repair` | `model` | Repair an STL mesh with ADMesh |
 | `/sales` | `category`, `min_price`, `max_price`, `country`, optional `search` | Find discounted 3D printing products on Google Shopping |
 | `/profile` | None | Check if your Discord account is linked to the website |
