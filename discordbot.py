@@ -1157,6 +1157,7 @@ async def bugreport(
         BugReportModal(screenshot_url=screenshot.url if screenshot else None)
     )
 
+@bot.tree.command(name="")
 
 @bot.tree.command(name="minigame", description="Play a mini-game")
 async def minigame(interaction: discord.Interaction):
