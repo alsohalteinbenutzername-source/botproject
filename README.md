@@ -42,9 +42,11 @@ python -m pip install discord.py python-dotenv aiohttp
 DISCORD_TOKEN=your_discord_bot_token
 BUG_REPORT_API_URL=https://your-api.example.com/reports
 API_SECRET_KEY=your_api_secret
+DISCORD_LINK_STATUS_API_URL=https://your-site.example.com/api/bot/discord/link-status
+DISCORD_LINK_API_KEY=your_separate_shared_bot_api_secret
 ```
 
-`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable.
+`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable. The two Discord link variables are required for `/profile`; the API key must match the key configured on the Laravel server and should be a separate secret.
 
 Keep `.env` private and never commit bot tokens or API secrets to Git.
 
@@ -61,6 +63,20 @@ Keep `.env` private and never commit bot tokens or API secrets to Git.
 7. Enable the **Message Content Intent** for the bot application; the ticket setup command uses the `!` prefix.
 
 The bot supports commands in guilds, bot DMs, and private channels. It syncs commands globally at startup so they are available for both installation types. Keep the website's Discord OAuth client secret on the website backend; it is not needed by this bot.
+
+## Discord account linking
+
+OAuth and account linking happen on the Laravel website, not in this bot. Configure a Discord OAuth application redirect URL for the Laravel callback, keep both Guild Install and User Install enabled, and use an authenticated website route to start OAuth. That route should generate and store a random `state`, then redirect to Discord with `integration_type=1`, scopes `identify applications.commands`, the exact registered `redirect_uri`, and **no `bot` scope**. The callback must validate and consume `state`, exchange the authorization code server-side, fetch `/users/@me`, and link that Discord ID to the currently signed-in website user. Store Discord IDs as strings with a unique constraint, handle already-linked IDs safely, and keep the Client Secret on the website only.
+
+The bot's `/profile` command checks link status by sending this server-to-server request:
+
+```http
+GET /api/bot/discord/link-status?discord_id=123456789012345678
+Authorization: Bearer <DISCORD_LINK_API_KEY>
+Accept: application/json
+```
+
+Implement that Laravel API endpoint to authenticate the bearer key with a constant-time comparison, validate the ID, and look up whether a user has that `discord_id`. Return only the status, for example `{"linked": true}` or `{"linked": false}`; do not return user data the bot does not need. Serve the endpoint over HTTPS. Configure the full endpoint URL as `DISCORD_LINK_STATUS_API_URL` and use the same strong, separate shared key for `DISCORD_LINK_API_KEY` on both servers. `/profile` is informational; commands that require an account link should perform this same server-side check before doing the protected action.
 
 The ticket system requires a **Guild Install** and currently uses hardcoded IDs for one server. Update `STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, and `TRANSCRIPT_CHANNEL_ID` near the top of `cogs/tickets.py` if those Discord resources change. Keep the transcript channel private to staff. The bot needs **Manage Channels**, **Send Messages**, and **Embed Links** in the panel channel, plus permission to view, send messages, read history, attach files, and embed links in ticket channels; it needs **Send Messages** and **Attach Files** in the transcript channel. Then run `!setup_tickets` in the server as an administrator to post the ticket panel. The ticket owner or a support staff member can close a ticket; transcripts include up to the latest 1,000 messages.
 
@@ -109,6 +125,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/ticket` | None | Open the private ticket category picker |
 | `/slice` | `model`, `printer`, `filament`, optional slicing settings | Slice a model and return G-code |
 | `/repair` | `model` | Repair an STL mesh with ADMesh |
+| `/profile` | None | Check if your Discord account is linked to the website |
 | `/ping` | None | Show bot latency in milliseconds |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |

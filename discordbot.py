@@ -1,4 +1,5 @@
 import asyncio
+import json
 from itertools import combinations
 import logging
 import os
@@ -1151,6 +1152,78 @@ async def minesweeper(
 async def ping(interaction: discord.Interaction):
     latency = round(bot.latency * 1000)
     await interaction.response.send_message(f"Pong! Latency: `{latency}ms`")
+
+
+@bot.tree.command(
+    name="profile",
+    description="Check whether your Discord account is linked to the website",
+)
+@app_commands.checks.cooldown(1, 10.0, key=lambda interaction: interaction.user.id)
+async def profile(interaction: discord.Interaction):
+    api_url = os.getenv("DISCORD_LINK_STATUS_API_URL")
+    api_key = os.getenv("DISCORD_LINK_API_KEY")
+    if not api_url or not api_key:
+        logger.error("Discord account-link API settings are not configured.")
+        await interaction.response.send_message(
+            "Account-link status is temporarily unavailable because the bot is not configured.",
+            ephemeral=True,
+        )
+        return
+
+    session = bot.http_session
+    if session is None or session.closed:
+        logger.error("Discord account-link HTTP session is not available.")
+        await interaction.response.send_message(
+            "Account-link status is temporarily unavailable. Please try again later.",
+            ephemeral=True,
+        )
+        return
+
+    headers = {
+        "Accept": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+    await interaction.response.defer(ephemeral=True, thinking=True)
+
+    try:
+        async with session.get(
+            api_url,
+            params={"discord_id": str(interaction.user.id)},
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as response:
+            if response.status != 200:
+                logger.error(
+                    "Discord account-link API returned HTTP %s.", response.status
+                )
+                await interaction.followup.send(
+                    "I couldn't check your linked account. Please try again later.",
+                    ephemeral=True,
+                )
+                return
+
+            result = await response.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, json.JSONDecodeError):
+        logger.exception("Could not check the Discord account-link API.")
+        await interaction.followup.send(
+            "I couldn't reach the account service. Please try again later.",
+            ephemeral=True,
+        )
+        return
+
+    if not isinstance(result, dict) or type(result.get("linked")) is not bool:
+        logger.error("Discord account-link API returned an invalid response.")
+        await interaction.followup.send(
+            "The account service returned an invalid response. Please try again later.",
+            ephemeral=True,
+        )
+        return
+
+    if result["linked"]:
+        message = "Your Discord account is linked to a website account."
+    else:
+        message = "Your Discord account is not linked yet. Connect it from your website account settings."
+    await interaction.followup.send(message, ephemeral=True)
 
 
 @bot.tree.command(name="submit_report", description="Submit a report")
