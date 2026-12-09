@@ -1,6 +1,6 @@
 # Discord Bot
 
-A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, and support tickets.
+A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, support tickets, and 3D model slicing.
 
 ## Features
 
@@ -9,6 +9,7 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 - **Minesweeper** - Choose who places the mines and select Easy, Medium, or Hard difficulty.
 - **Bug reports** - Submit a report and optional screenshot or video to a configured API.
 - **Support tickets** - Create private support channels with category selection, staff claiming, and transcript delivery.
+- **3D model slicing** - Slice STL, 3MF, or OBJ uploads with PrusaSlicer and return G-code.
 - **Ping** - Check the bot's Discord latency.
 
 ## Requirements
@@ -39,12 +40,9 @@ python -m pip install discord.py python-dotenv aiohttp
 DISCORD_TOKEN=your_discord_bot_token
 BUG_REPORT_API_URL=https://your-api.example.com/reports
 API_SECRET_KEY=your_api_secret
-TICKET_STAFF_ROLE_ID=your_staff_role_id
-TICKET_CATEGORY_ID=your_ticket_category_id
-TICKET_TRANSCRIPT_CHANNEL_ID=your_transcript_channel_id
 ```
 
-`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable. The three ticket IDs are required for `!setup_tickets` and ticket creation.
+`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable.
 
 Keep `.env` private and never commit bot tokens or API secrets to Git.
 
@@ -62,7 +60,24 @@ Keep `.env` private and never commit bot tokens or API secrets to Git.
 
 The bot supports commands in guilds, bot DMs, and private channels. It syncs commands globally at startup so they are available for both installation types. Keep the website's Discord OAuth client secret on the website backend; it is not needed by this bot.
 
-The ticket system requires a **Guild Install** and currently uses one set of IDs for one server. Set the three ticket IDs in `.env` using IDs from that server. Keep the transcript channel private to staff. The bot needs **Manage Channels**, **Send Messages**, and **Embed Links** in the panel channel, plus permission to view, send messages, read history, attach files, and embed links in ticket channels; it needs **Send Messages** and **Attach Files** in the transcript channel. Then run `!setup_tickets` in the server as an administrator to post the ticket panel. The ticket owner or a support staff member can close a ticket; transcripts include up to the latest 1,000 messages.
+The ticket system requires a **Guild Install** and currently uses hardcoded IDs for one server. Update `STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, and `TRANSCRIPT_CHANNEL_ID` near the top of `cogs/tickets.py` if those Discord resources change. Keep the transcript channel private to staff. The bot needs **Manage Channels**, **Send Messages**, and **Embed Links** in the panel channel, plus permission to view, send messages, read history, attach files, and embed links in ticket channels; it needs **Send Messages** and **Attach Files** in the transcript channel. Then run `!setup_tickets` in the server as an administrator to post the ticket panel. The ticket owner or a support staff member can close a ticket; transcripts include up to the latest 1,000 messages.
+
+## PrusaSlicer setup
+
+Install PrusaSlicer, including its bundled printer and filament profiles, on the same computer that runs the bot. The bot invokes PrusaSlicer locally; it does not connect to or send jobs to a printer. Windows installs in the default `C:\Program Files\Prusa3D\PrusaSlicer` location are detected automatically.
+
+For a custom installation, or if automatic detection fails, add these optional paths to `.env` and update them for your installation:
+
+```dotenv
+PRUSA_SLICER_BIN=C:\Program Files\Prusa3D\PrusaSlicer\prusa-slicer-console.exe
+PRUSA_PROFILES_DIR=C:\Program Files\Prusa3D\PrusaSlicer\resources\profiles
+```
+
+Restart the bot after installing PrusaSlicer or changing these paths. At startup, the bot logs how many printer and filament profiles it found. If it cannot find the executable or profiles, `/slice` will report that the slicer is unavailable.
+
+Use `/slice` and attach an `.stl`, `.3mf`, or `.obj` file no larger than 25 MB. Choose a printer and filament from the autocomplete suggestions; layer height defaults to 0.20 mm, infill to 15%, and supports are optional. Slicing is limited to one job at a time and stops after three minutes. The resulting G-code is returned privately; large output is compressed into a ZIP file when possible.
+
+In server channels, allow the bot to **Send Messages**, **Embed Links**, and **Attach Files** where `/slice` will be used.
 
 ## Run the bot
 
@@ -80,6 +95,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/battleship` | None | Start Battleship |
 | `/minesweeper` | `mode`, `difficulty` | Start a Minesweeper challenge |
 | `/ticket` | None | Open the private ticket category picker |
+| `/slice` | `model`, `printer`, `filament`, optional slicing settings | Slice a model and return G-code |
 | `/ping` | None | Show bot latency in milliseconds |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |

@@ -119,6 +119,7 @@ class Bot(commands.Bot):
     async def setup_hook(self):
         # load extensions before syncing so any registered commands are included.
         await self.load_extension("cogs.tickets")
+        await self.load_extension("cogs.slicer")
         self.http_session = aiohttp.ClientSession()
         await self.tree.sync()
         print("Slash commands work.")

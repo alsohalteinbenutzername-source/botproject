@@ -4,7 +4,6 @@ import asyncio
 import datetime
 import io
 import logging
-import os
 import re
 from dataclasses import dataclass
 from typing import Optional, Tuple
@@ -17,15 +16,14 @@ from discord.ext import commands
 logger = logging.getLogger(__name__)
 
 MAX_TRANSCRIPT_MESSAGES = 1000
+STAFF_ROLE_ID = 1580151769336643705
+TICKET_CATEGORY_ID = 1580151573504458772
+TRANSCRIPT_CHANNEL_ID = 1580151671181549669
 TICKET_CATEGORIES = (
     ("General Support", "Questions and general help", "💬"),
     ("Billing", "Payments and refunds", "💳"),
     ("Player Report", "Report rule violations or bugs", "🛡️"),
 )
-
-
-class TicketConfigurationError(ValueError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -34,31 +32,12 @@ class TicketSettings:
     category_id: int
     transcript_channel_id: int
 
-    @classmethod
-    def from_environment(cls) -> TicketSettings:
-        values = {}
-        for name in (
-            "TICKET_STAFF_ROLE_ID",
-            "TICKET_CATEGORY_ID",
-            "TICKET_TRANSCRIPT_CHANNEL_ID",
-        ):
-            raw_value = os.getenv(name, "").strip()
-            if not raw_value or not raw_value.isascii() or not raw_value.isdecimal():
-                raise TicketConfigurationError(
-                    f"{name} must be set to a positive Discord ID."
-                )
-            value = int(raw_value)
-            if value <= 0:
-                raise TicketConfigurationError(
-                    f"{name} must be set to a positive Discord ID."
-                )
-            values[name] = value
 
-        return cls(
-            staff_role_id=values["TICKET_STAFF_ROLE_ID"],
-            category_id=values["TICKET_CATEGORY_ID"],
-            transcript_channel_id=values["TICKET_TRANSCRIPT_CHANNEL_ID"],
-        )
+TICKET_SETTINGS = TicketSettings(
+    staff_role_id=STAFF_ROLE_ID,
+    category_id=TICKET_CATEGORY_ID,
+    transcript_channel_id=TRANSCRIPT_CHANNEL_ID,
+)
 
 
 def _topic_value(topic: Optional[str], key: str) -> Optional[str]:
@@ -122,12 +101,7 @@ class TicketCog(commands.Cog):
             discord.TextChannel,
         ]
     ]:
-        try:
-            settings = TicketSettings.from_environment()
-        except TicketConfigurationError as exc:
-            logger.error("Ticket configuration is invalid: %s", exc)
-            return None
-
+        settings = TICKET_SETTINGS
         staff_role = guild.get_role(settings.staff_role_id)
         category = guild.get_channel(settings.category_id)
         transcript_channel = guild.get_channel(settings.transcript_channel_id)
