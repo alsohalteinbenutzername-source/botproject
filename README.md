@@ -34,7 +34,7 @@ py -m venv .venv
 3. Install the dependencies:
 
 ```powershell
-python -m pip install discord.py python-dotenv aiohttp
+python -m pip install -r requirements.txt
 ```
 
 4. Create a `.env` file in the project directory:

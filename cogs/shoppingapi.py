@@ -39,7 +39,6 @@ class KweryAPIError(Exception):
         super().__init__(message)
         self.status = status
 
-
 async def _request_json(
     session: aiohttp.ClientSession,
     method: str,
