@@ -81,7 +81,6 @@ def _channel_slug(value: str) -> str:
 class TicketCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # serialize ticket creation for each user in a guild to prevent duplicate channels.
         self._open_locks: dict[Tuple[int, int], asyncio.Lock] = {}
         self._channel_locks: dict[int, asyncio.Lock] = {}
 
@@ -389,7 +388,6 @@ class TicketCog(commands.Cog):
                 )
                 return
 
-            # the channel topic persists the claim even after the bot restarts.
             new_topic = _set_topic_value(
                 channel.topic, "ticket_claimed", str(member.id)
             )
@@ -504,7 +502,6 @@ class TicketCog(commands.Cog):
                     )
                     return
 
-                # mark the archive before deletion so a failed deletion won't resend the transcript.
                 new_topic = _set_topic_value(
                     channel.topic, "ticket_transcript_saved", "1"
                 )

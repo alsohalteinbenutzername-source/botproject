@@ -247,7 +247,6 @@ class VendorBundleIndex:
         if not printer_profile or not filament_profile:
             raise ValueError("Selected printer or filament profile is unavailable.")
 
-        # configuration hierarchy: printer baseline, print process, then filament material.
         flat: dict[str, str] = {}
         flat.update(printer_profile)
         flat.update(self.pick_print_profile(vendor, layer_height))

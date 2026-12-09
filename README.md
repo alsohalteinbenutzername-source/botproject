@@ -1,6 +1,6 @@
 # Discord Bot
 
-A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, support tickets, 3D model slicing, and STL repair.
+A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, support tickets, 3D model slicing, STL repair, and 3D printing shopping searches.
 
 ## Features
 
@@ -11,6 +11,7 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 - **Support tickets** - Create private support channels with category selection, staff claiming, and transcript delivery.
 - **3D model slicing** - Slice STL, 3MF, or OBJ uploads with PrusaSlicer and return G-code.
 - **STL repair** - Repair STL uploads with ADMesh and return the repaired mesh.
+- **Shopping sales** - Search Google Shopping through Kwery for discounted 3D printers, filament, parts, and accessories.
 - **Ping** - Check the bot's Discord latency.
 
 ## Requirements
@@ -44,9 +45,10 @@ BUG_REPORT_API_URL=https://your-api.example.com/reports
 API_SECRET_KEY=your_api_secret
 DISCORD_LINK_STATUS_API_URL=https://your-site.example.com/api/bot/discord/link-status
 DISCORD_LINK_API_KEY=your_separate_shared_bot_api_secret
+KWERY_API_KEY=kwy_live_your_kwery_api_key
 ```
 
-`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable. The two Discord link variables are required for `/profile`; the API key must match the key configured on the Laravel server and should be a separate secret.
+`DISCORD_TOKEN` is required. The two bug report variables are required only for `/bugreport`; without them, bug report submissions are unavailable. The two Discord link variables are required for `/profile`; the API key must match the key configured on the Laravel server and should be a separate secret. `KWERY_API_KEY` is required for `/sales`; create it in your Kwery account dashboard.
 
 Keep `.env` private and never commit bot tokens or API secrets to Git.
 
@@ -125,6 +127,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/ticket` | None | Open the private ticket category picker |
 | `/slice` | `model`, `printer`, `filament`, optional slicing settings | Slice a model and return G-code |
 | `/repair` | `model` | Repair an STL mesh with ADMesh |
+| `/sales` | `category`, `min_price`, `max_price`, `country`, optional `search` | Find discounted 3D printing products on Google Shopping |
 | `/profile` | None | Check if your Discord account is linked to the website |
 | `/ping` | None | Show bot latency in milliseconds |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
@@ -134,6 +137,10 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 ## Ticket setup
 
 `/ticket` opens an ephemeral category picker for users in the server where the bot is installed. Alternatively, `!setup_tickets` posts a persistent panel and is restricted to server administrators. Staff need access to the configured ticket category and transcript channel.
+
+## Kwery shopping API
+
+Create an API key in your Kwery dashboard and set it as `KWERY_API_KEY` in the bot's `.env`. `/sales` searches Google Shopping in the selected country for printers, filament, printer parts, or accessories. It optionally accepts brand/model keywords and filters results to the chosen current-price range, showing sale-marked offers with seller and link when available. The bot uses Kwery's batch `/job` API and polls/downloads the result; cached results may be served for 20 minutes. Live lookups can consume Kwery credits according to your plan. Supported country choices are Germany (EUR), Austria (EUR), Switzerland (CHF), the UK (GBP), and the US (USD). See the [Kwery API reference](https://docs.kwery.co/api-reference) for account access, credits, and response details.
 
 ## Bug report API
 
