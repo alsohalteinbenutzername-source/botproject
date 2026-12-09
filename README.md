@@ -1,6 +1,6 @@
 # Discord Bot
 
-A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, support tickets, and 3D model slicing.
+A Discord bot built with Python and `discord.py`. It provides button-based games, a latency check, bug report submission, support tickets, 3D model slicing, and STL repair.
 
 ## Features
 
@@ -10,12 +10,14 @@ A Discord bot built with Python and `discord.py`. It provides button-based games
 - **Bug reports** - Submit a report and optional screenshot or video to a configured API.
 - **Support tickets** - Create private support channels with category selection, staff claiming, and transcript delivery.
 - **3D model slicing** - Slice STL, 3MF, or OBJ uploads with PrusaSlicer and return G-code.
+- **STL repair** - Repair STL uploads with ADMesh and return the repaired mesh.
 - **Ping** - Check the bot's Discord latency.
 
 ## Requirements
 
 - Python 3.10 or newer
 - A Discord application and bot account
+- ADMesh available on the bot host for `/repair`
 - Internet access for bug report submissions
 
 ## Installation
@@ -75,9 +77,19 @@ PRUSA_PROFILES_DIR=C:\Program Files\Prusa3D\PrusaSlicer\resources\profiles
 
 Restart the bot after installing PrusaSlicer or changing these paths. At startup, the bot logs how many printer and filament profiles it found. If it cannot find the executable or profiles, `/slice` will report that the slicer is unavailable.
 
-Use `/slice` and attach an `.stl`, `.3mf`, or `.obj` file no larger than 25 MB. Choose a printer and filament from the autocomplete suggestions; layer height defaults to 0.20 mm, infill to 15%, and supports are optional. Slicing is limited to one job at a time and stops after three minutes. The resulting G-code is returned privately; large output is compressed into a ZIP file when possible.
+Use `/slice` and attach an `.stl`, `.3mf`, or `.obj` file. The bot imposes no separate input-size limit; Discord's own attachment limits still apply. Choose a printer and filament from the autocomplete suggestions; layer height defaults to 0.20 mm, infill to 15%, and supports are optional. Slicing is limited to one job at a time and stops after three minutes. The resulting G-code is returned privately with a maximum final attachment size of 25 MiB; larger G-code is compressed into a ZIP first.
 
 In server channels, allow the bot to **Send Messages**, **Embed Links**, and **Attach Files** where `/slice` will be used.
+
+## ADMesh setup
+
+`/repair` uses the ADMesh command-line executable and accepts STL files only. Install ADMesh on the same host as the bot and make `admesh` available on `PATH`. If it is installed elsewhere, set `ADMESH_BIN` in `.env` to the executable path, for example:
+
+```dotenv
+ADMESH_BIN=C:\path\to\admesh.exe
+```
+
+Restart the bot after installing ADMesh or changing the path. The bot applies ADMesh's default repair checks, returns a binary STL, and has no separate input-size limit beyond Discord's attachment rules. Repaired output over 25 MiB is compressed into a ZIP; the final attachment must fit within 25 MiB. Automatic mesh repair can change geometry, so inspect the result before printing.
 
 ## Run the bot
 
@@ -96,6 +108,7 @@ The bot synchronizes its slash commands when it starts. It may take a few moment
 | `/minesweeper` | `mode`, `difficulty` | Start a Minesweeper challenge |
 | `/ticket` | None | Open the private ticket category picker |
 | `/slice` | `model`, `printer`, `filament`, optional slicing settings | Slice a model and return G-code |
+| `/repair` | `model` | Repair an STL mesh with ADMesh |
 | `/ping` | None | Show bot latency in milliseconds |
 | `/bugreport` | Optional `screenshot` | Submit a bug report and attachment URL |
 | `/submit_report` | None | Placeholder report confirmation |

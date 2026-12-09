@@ -120,6 +120,7 @@ class Bot(commands.Bot):
         # load extensions before syncing so any registered commands are included.
         await self.load_extension("cogs.tickets")
         await self.load_extension("cogs.slicer")
+        await self.load_extension("cogs.repair")
         self.http_session = aiohttp.ClientSession()
         await self.tree.sync()
         print("Slash commands work.")

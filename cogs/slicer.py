@@ -19,8 +19,7 @@ from discord.ext import commands
 
 logger = logging.getLogger(__name__)
 
-MAX_MODEL_BYTES = 25 * 1024 * 1024
-MAX_DISCORD_UPLOAD_BYTES = int(9.5 * 1024 * 1024)
+MAX_DISCORD_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_SLICE_SECONDS = 180
 MAX_SLICER_ERROR_CHARS = 1500
 MAX_AUTOCOMPLETE_CHOICES = 25
@@ -375,7 +374,7 @@ class SlicerCog(commands.Cog, name="3D Slicer"):
         description="Slice a 3D model using a PrusaSlicer printer profile",
     )
     @app_commands.describe(
-        model="3D model file (.stl, .3mf, .obj; maximum 25 MB)",
+        model="3D model file (.stl, .3mf, .obj)",
         printer="Choose a built-in printer profile",
         filament="Choose a built-in filament profile",
         layer_height="Layer height in mm (0.05-0.60, default 0.20)",
@@ -410,13 +409,6 @@ class SlicerCog(commands.Cog, name="3D Slicer"):
                 ephemeral=True,
             )
             return
-        if model.size > MAX_MODEL_BYTES:
-            await interaction.response.send_message(
-                "The model is too large. The maximum upload size is 25 MB.",
-                ephemeral=True,
-            )
-            return
-
         model_name, suffix = _safe_model_name(model.filename)
         if suffix not in SUPPORTED_MODEL_SUFFIXES:
             await interaction.response.send_message(
